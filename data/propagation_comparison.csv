@@ -1,0 +1,3 @@
+benchmark,propagation,heuristic,repetitions,status,median_runtime_seconds,median_decisions,median_conflicts,median_propagations,median_learned_clauses,median_backtracks
+09d7add3bf3b75c5d1023a92e752989a-Break_unsat_04_03.xml.cnf,scan,first,5,UNSAT,1.364680460999807,489,485,35824,484,484
+09d7add3bf3b75c5d1023a92e752989a-Break_unsat_04_03.xml.cnf,watched,first,5,UNSAT,0.16570500600028026,473,463,35856,462,462
