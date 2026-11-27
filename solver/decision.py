@@ -1,21 +1,29 @@
-class DecisionMaker:
-    """
-    Selects the next unassigned variable.
+from solver.heuristics import BranchingHeuristics
 
-    Initial strategy:
-    First Unassigned Variable.
-    """
+
+class DecisionMaker:
+
+    def __init__(self, num_variables=None, strategy="first"):
+
+        self.strategy = strategy
+        self.heuristics = BranchingHeuristics(num_variables)
+
+    def set_strategy(self, strategy):
+
+        self.strategy = strategy
 
     def choose_literal(self, clauses, assignment):
 
-        # Find the first unassigned variable
-        for variable in range(1, assignment.num_variables + 1):
+        return self.heuristics.choose_literal(
+            clauses,
+            assignment,
+            self.strategy
+        )
 
-            if assignment.values[variable] == 0:
+    def on_conflict(self, learned_clause, assignment):
 
-                # Initially choose positive polarity
-                return variable
-
-        # All variables are assigned
-        return None
-    
+        self.heuristics.on_conflict(
+            learned_clause,
+            assignment
+        )
+        

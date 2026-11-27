@@ -8,9 +8,15 @@ from solver.decision import DecisionMaker
 class CDCLSolver:
     """
     Conflict-Driven Clause Learning SAT Solver.
+
+    Supports:
+    1. First Unassigned
+    2. DLIS
+    3. Jeroslow-Wang
+    4. VSIDS with phase saving
     """
 
-    def __init__(self, num_variables, clauses):
+    def __init__(self, num_variables, clauses, strategy="first"):
 
         self.num_variables = num_variables
 
@@ -25,7 +31,11 @@ class CDCLSolver:
 
         self.learner = ClauseLearner()
 
-        self.decision_maker = DecisionMaker()
+        # Initialize decision maker with selected heuristic
+        self.decision_maker = DecisionMaker(
+            num_variables,
+            strategy=strategy
+        )
 
         # Solver statistics
         self.decisions = 0
@@ -60,7 +70,14 @@ class CDCLSolver:
                     self.assignment
                 )
 
-                # Step 4: Learn clause and backtrack
+                # Step 4: Update VSIDS activity and save phases
+                # This must happen before backtracking.
+                self.decision_maker.on_conflict(
+                    learned_clause,
+                    self.assignment
+                )
+
+                # Step 5: Learn clause and backtrack
                 self.learner.learn(
                     self.clauses,
                     learned_clause,
@@ -73,7 +90,7 @@ class CDCLSolver:
 
                 continue
 
-            # Step 5: Select the next decision
+            # Step 6: Select the next decision
             literal = self.decision_maker.choose_literal(
                 self.clauses,
                 self.assignment
@@ -84,7 +101,7 @@ class CDCLSolver:
 
                 return self.result("SAT")
 
-            # Step 6: Make a new decision
+            # Step 7: Make a new decision
             self.assignment.new_decision_level()
 
             self.assignment.enqueue(literal)
