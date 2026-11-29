@@ -17,7 +17,6 @@ HEURISTICS = [
     "vsids"
 ]
 
-
 STATISTIC_KEYS = [
     "decisions",
     "conflicts",
@@ -26,9 +25,10 @@ STATISTIC_KEYS = [
     "backtracks"
 ]
 
+DEFAULT_OUTPUT_PATH = "data/heuristic_dataset.csv"
+
 
 def validate_integer(value, name, minimum=None):
-
     if isinstance(value, bool) or not isinstance(value, int):
         raise TypeError(f"{name} must be an integer")
 
@@ -36,14 +36,12 @@ def validate_integer(value, name, minimum=None):
         raise ValueError(f"{name} must be at least {minimum}")
 
 
-def generate_random_cnf(
+def validate_clause_generation_parameters(
     num_variables,
     num_clauses,
-    rng=None,
-    min_clause_length=1,
-    max_clause_length=4
+    min_clause_length,
+    max_clause_length
 ):
-
     validate_integer(num_variables, "num_variables", 1)
     validate_integer(num_clauses, "num_clauses", 0)
     validate_integer(min_clause_length, "min_clause_length", 1)
@@ -57,18 +55,28 @@ def generate_random_cnf(
             "Minimum clause length cannot exceed number of variables"
         )
 
+
+def generate_random_cnf(
+    num_variables,
+    num_clauses,
+    rng=None,
+    min_clause_length=1,
+    max_clause_length=4
+):
+    validate_clause_generation_parameters(
+        num_variables,
+        num_clauses,
+        min_clause_length,
+        max_clause_length
+    )
+
     if rng is None:
         rng = random.Random()
 
-    effective_max_length = min(
-        max_clause_length,
-        num_variables
-    )
-
+    effective_max_length = min(max_clause_length, num_variables)
     clauses = []
 
     for _ in range(num_clauses):
-
         clause_length = rng.randint(
             min_clause_length,
             effective_max_length
@@ -79,17 +87,10 @@ def generate_random_cnf(
             clause_length
         )
 
-        clause = []
-
-        for variable in variables:
-
-            literal = (
-                variable
-                if rng.choice([True, False])
-                else -variable
-            )
-
-            clause.append(literal)
+        clause = [
+            variable if rng.choice([True, False]) else -variable
+            for variable in variables
+        ]
 
         clauses.append(clause)
 
@@ -103,27 +104,17 @@ def generate_planted_sat_cnf(
     min_clause_length=1,
     max_clause_length=4
 ):
-
-    validate_integer(num_variables, "num_variables", 1)
-    validate_integer(num_clauses, "num_clauses", 0)
-    validate_integer(min_clause_length, "min_clause_length", 1)
-    validate_integer(max_clause_length, "max_clause_length", 1)
-
-    if min_clause_length > max_clause_length:
-        raise ValueError("Invalid clause length range")
-
-    if min_clause_length > num_variables:
-        raise ValueError(
-            "Minimum clause length cannot exceed number of variables"
-        )
+    validate_clause_generation_parameters(
+        num_variables,
+        num_clauses,
+        min_clause_length,
+        max_clause_length
+    )
 
     if rng is None:
         rng = random.Random()
 
-    effective_max_length = min(
-        max_clause_length,
-        num_variables
-    )
+    effective_max_length = min(max_clause_length, num_variables)
 
     assignment = {
         variable: rng.choice([True, False])
@@ -133,7 +124,6 @@ def generate_planted_sat_cnf(
     clauses = []
 
     for _ in range(num_clauses):
-
         clause_length = rng.randint(
             min_clause_length,
             effective_max_length
@@ -144,28 +134,16 @@ def generate_planted_sat_cnf(
             clause_length
         )
 
-        clause = []
+        clause = [
+            variable if rng.choice([True, False]) else -variable
+            for variable in variables
+        ]
 
-        for variable in variables:
-
-            literal = (
-                variable
-                if rng.choice([True, False])
-                else -variable
-            )
-
-            clause.append(literal)
-
-        satisfied = any(
-            (
-                assignment[abs(literal)]
-                if literal > 0
-                else not assignment[abs(literal)]
-            )
+        if not any(
+            assignment[abs(literal)] if literal > 0
+            else not assignment[abs(literal)]
             for literal in clause
-        )
-
-        if not satisfied:
+        ):
             clause[0] = -clause[0]
 
         clauses.append(clause)
@@ -174,19 +152,12 @@ def generate_planted_sat_cnf(
 
 
 def verify_assignment(clauses, assignment):
-
     for clause in clauses:
-
-        satisfied = any(
-            (
-                assignment[abs(literal)]
-                if literal > 0
-                else not assignment[abs(literal)]
-            )
+        if not any(
+            assignment[abs(literal)] if literal > 0
+            else not assignment[abs(literal)]
             for literal in clause
-        )
-
-        if not satisfied:
+        ):
             return False
 
     return True
@@ -198,7 +169,6 @@ def benchmark_heuristic(
     strategy,
     repetitions=5
 ):
-
     if strategy not in HEURISTICS:
         raise ValueError(f"Unknown heuristic: {strategy}")
 
@@ -208,48 +178,50 @@ def benchmark_heuristic(
     results = []
 
     for _ in range(repetitions):
-
         solver = CDCLSolver(
             num_variables=num_variables,
             clauses=clauses,
-            strategy=strategy
+            strategy=strategy,
+            propagation="watched"
         )
 
         start_time = time.perf_counter()
-
         result = solver.solve()
-
         elapsed_time = time.perf_counter() - start_time
 
         runtimes.append(elapsed_time)
         results.append(result)
 
-    statuses = {
-        result["status"]
-        for result in results
-    }
+    statuses = {result["status"] for result in results}
 
     if len(statuses) != 1:
         raise RuntimeError(
             f"Heuristic {strategy} produced inconsistent results"
         )
 
-    median_result = {}
-
-    for key in STATISTIC_KEYS:
-
-        median_result[key] = statistics.median(
-            result[key]
-            for result in results
-        )
+    median_result = {
+        key: statistics.median(result[key] for result in results)
+        for key in STATISTIC_KEYS
+    }
 
     median_result["status"] = results[0]["status"]
-
-    median_result["runtime_seconds"] = statistics.median(
-        runtimes
-    )
+    median_result["runtime_seconds"] = statistics.median(runtimes)
 
     return median_result
+
+
+def heuristic_work_score(result):
+    """
+    Compare heuristics using deterministic solver-work statistics.
+
+    Lower is better. Runtime is deliberately excluded from the primary
+    score because very small runtime differences can be measurement noise.
+    """
+    return (
+        result["conflicts"],
+        result["decisions"],
+        result["propagations"]
+    )
 
 
 def evaluate_cnf_instance(
@@ -258,20 +230,13 @@ def evaluate_cnf_instance(
     repetitions=5,
     instance_type="random_cnf"
 ):
-
-    features = extract_cnf_features(
-        num_variables,
-        clauses
-    )
-
+    features = extract_cnf_features(num_variables, clauses)
     row = features.copy()
-
     row["instance_type"] = instance_type
 
     heuristic_results = {}
 
     for strategy in HEURISTICS:
-
         result = benchmark_heuristic(
             num_variables,
             clauses,
@@ -281,9 +246,7 @@ def evaluate_cnf_instance(
 
         heuristic_results[strategy] = result
 
-        row[f"{strategy}_runtime_seconds"] = (
-            result["runtime_seconds"]
-        )
+        row[f"{strategy}_runtime_seconds"] = result["runtime_seconds"]
 
         for key in STATISTIC_KEYS:
             row[f"{strategy}_{key}"] = result[key]
@@ -303,10 +266,8 @@ def evaluate_cnf_instance(
     best_heuristic = min(
         HEURISTICS,
         key=lambda strategy: (
+            *heuristic_work_score(heuristic_results[strategy]),
             heuristic_results[strategy]["runtime_seconds"],
-            heuristic_results[strategy]["conflicts"],
-            heuristic_results[strategy]["decisions"],
-            heuristic_results[strategy]["propagations"],
             HEURISTICS.index(strategy)
         )
     )
@@ -319,17 +280,16 @@ def evaluate_cnf_instance(
 
 def generate_dataset(
     num_instances=40,
-    min_variables=8,
-    max_variables=14,
-    min_clause_ratio=2.5,
+    min_variables=20,
+    max_variables=30,
+    min_clause_ratio=3.0,
     max_clause_ratio=4.5,
-    min_clause_length=1,
+    min_clause_length=3,
     max_clause_length=4,
     repetitions=5,
     seed=42,
-    output_path="data/heuristic_dataset.csv"
+    output_path=DEFAULT_OUTPUT_PATH
 ):
-
     validate_integer(num_instances, "num_instances", 1)
     validate_integer(min_variables, "min_variables", 4)
     validate_integer(max_variables, "max_variables", 4)
@@ -344,8 +304,8 @@ def generate_dataset(
     if max_clause_ratio < min_clause_ratio:
         raise ValueError("Invalid clause ratio range")
 
-    if min_clause_length < 1:
-        raise ValueError("min_clause_length must be at least 1")
+    validate_integer(min_clause_length, "min_clause_length", 1)
+    validate_integer(max_clause_length, "max_clause_length", 1)
 
     if max_clause_length < min_clause_length:
         raise ValueError("Invalid clause length range")
@@ -355,12 +315,13 @@ def generate_dataset(
             "Minimum clause length cannot exceed minimum variable count"
         )
 
-    rng = random.Random(seed)
+    if seed is not None:
+        validate_integer(seed, "seed", 0)
 
+    rng = random.Random(seed)
     dataset = []
 
     for instance_index in range(num_instances):
-
         num_variables = rng.randint(
             min_variables,
             max_variables
@@ -377,7 +338,6 @@ def generate_dataset(
         )
 
         if instance_index % 2 == 0:
-
             instance_type = "random_cnf"
 
             clauses = generate_random_cnf(
@@ -387,9 +347,7 @@ def generate_dataset(
                 min_clause_length,
                 max_clause_length
             )
-
         else:
-
             instance_type = "planted_sat"
 
             clauses, hidden_assignment = generate_planted_sat_cnf(
@@ -420,7 +378,6 @@ def generate_dataset(
         )
 
         row["instance_id"] = instance_index + 1
-
         dataset.append(row)
 
         print(
@@ -431,26 +388,20 @@ def generate_dataset(
     fieldnames = [
         "instance_id",
         *[
-            key
-            for key in dataset[0]
+            key for key in dataset[0]
             if key not in ("instance_id", "best_heuristic")
         ],
         "best_heuristic"
     ]
 
     output_file = Path(output_path)
-
-    output_file.parent.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    output_file.parent.mkdir(parents=True, exist_ok=True)
 
     with output_file.open(
         "w",
         newline="",
         encoding="utf-8"
     ) as csv_file:
-
         writer = csv.DictWriter(
             csv_file,
             fieldnames=fieldnames
@@ -462,22 +413,17 @@ def generate_dataset(
     print("\n====================================")
     print("DATASET GENERATION COMPLETED")
     print("====================================")
-
     print("Total instances:", len(dataset))
     print("Output file:", output_file)
 
     print("\nSAT/UNSAT distribution:")
-
     for name, count in Counter(
         row["sat_status"] for row in dataset
     ).items():
         print(name, count)
 
     print("\nBest heuristic distribution:")
-
-    counts = Counter(
-        row["best_heuristic"] for row in dataset
-    )
+    counts = Counter(row["best_heuristic"] for row in dataset)
 
     for strategy in HEURISTICS:
         print(strategy, counts[strategy])
@@ -488,17 +434,5 @@ def generate_dataset(
 
 
 if __name__ == "__main__":
-
-    generate_dataset(
-        num_instances=40,
-        min_variables=8,
-        max_variables=14,
-        min_clause_ratio=2.5,
-        max_clause_ratio=4.5,
-        min_clause_length=1,
-        max_clause_length=4,
-        repetitions=5,
-        seed=42,
-        output_path="data/heuristic_dataset.csv"
-    )
+    generate_dataset()
     

@@ -9,17 +9,13 @@ from ml.dataset_generation import (
     generate_planted_sat_cnf,
     verify_assignment,
     benchmark_heuristic,
+    heuristic_work_score,
     evaluate_cnf_instance,
     generate_dataset
 )
 
 
-# --------------------------------------------------
-# RANDOM CNF GENERATION TESTS
-# --------------------------------------------------
-
 def test_random_cnf_generation():
-
     clauses = generate_random_cnf(
         num_variables=5,
         num_clauses=10,
@@ -29,7 +25,6 @@ def test_random_cnf_generation():
     assert len(clauses) == 10
 
     for clause in clauses:
-
         assert 1 <= len(clause) <= 4
 
         for literal in clause:
@@ -37,7 +32,6 @@ def test_random_cnf_generation():
 
 
 def test_random_cnf_reproducibility():
-
     clauses1 = generate_random_cnf(
         5,
         10,
@@ -54,7 +48,6 @@ def test_random_cnf_reproducibility():
 
 
 def test_random_cnf_invalid_input():
-
     with pytest.raises(ValueError):
         generate_random_cnf(0, 10)
 
@@ -74,7 +67,6 @@ def test_random_cnf_invalid_input():
 
 
 def test_variable_clause_lengths():
-
     clauses = generate_random_cnf(
         num_variables=6,
         num_clauses=50,
@@ -83,26 +75,13 @@ def test_variable_clause_lengths():
         max_clause_length=4
     )
 
-    lengths = {
-        len(clause)
-        for clause in clauses
-    }
+    lengths = {len(clause) for clause in clauses}
 
-    assert all(
-        1 <= length <= 4
-        for length in lengths
-    )
-
-    # Multiple clause lengths should be generated.
+    assert all(1 <= length <= 4 for length in lengths)
     assert len(lengths) > 1
 
 
-# --------------------------------------------------
-# PLANTED SAT GENERATION TESTS
-# --------------------------------------------------
-
 def test_planted_sat_generation():
-
     clauses, assignment = generate_planted_sat_cnf(
         num_variables=6,
         num_clauses=15,
@@ -111,15 +90,10 @@ def test_planted_sat_generation():
 
     assert len(clauses) == 15
     assert len(assignment) == 6
-
-    assert verify_assignment(
-        clauses,
-        assignment
-    )
+    assert verify_assignment(clauses, assignment)
 
 
 def test_planted_sat_reproducibility():
-
     clauses1, assignment1 = generate_planted_sat_cnf(
         5,
         10,
@@ -137,7 +111,6 @@ def test_planted_sat_reproducibility():
 
 
 def test_planted_sat_with_variable_clause_lengths():
-
     clauses, assignment = generate_planted_sat_cnf(
         num_variables=6,
         num_clauses=50,
@@ -146,10 +119,7 @@ def test_planted_sat_with_variable_clause_lengths():
         max_clause_length=4
     )
 
-    assert verify_assignment(
-        clauses,
-        assignment
-    )
+    assert verify_assignment(clauses, assignment)
 
     assert all(
         1 <= len(clause) <= 4
@@ -157,12 +127,7 @@ def test_planted_sat_with_variable_clause_lengths():
     )
 
 
-# --------------------------------------------------
-# HEURISTIC BENCHMARKING TESTS
-# --------------------------------------------------
-
 def test_benchmark_heuristic():
-
     clauses = [
         [1, 2],
         [-1, 3],
@@ -177,7 +142,6 @@ def test_benchmark_heuristic():
     )
 
     assert result["status"] == "SAT"
-
     assert result["runtime_seconds"] >= 0
 
     for key in [
@@ -191,9 +155,7 @@ def test_benchmark_heuristic():
 
 
 def test_benchmark_invalid_heuristic():
-
     with pytest.raises(ValueError):
-
         benchmark_heuristic(
             num_variables=3,
             clauses=[[1, 2]],
@@ -201,12 +163,23 @@ def test_benchmark_invalid_heuristic():
         )
 
 
-# --------------------------------------------------
-# CNF INSTANCE EVALUATION TESTS
-# --------------------------------------------------
+def test_heuristic_work_score():
+    better = {
+        "conflicts": 4,
+        "decisions": 10,
+        "propagations": 100
+    }
+
+    worse = {
+        "conflicts": 5,
+        "decisions": 1,
+        "propagations": 10
+    }
+
+    assert heuristic_work_score(better) < heuristic_work_score(worse)
+
 
 def test_evaluate_cnf_instance():
-
     clauses = [
         [1, 2],
         [-1, 3],
@@ -221,14 +194,11 @@ def test_evaluate_cnf_instance():
 
     assert row["num_variables"] == 3
     assert row["num_clauses"] == 3
-
     assert row["best_heuristic"] in HEURISTICS
     assert row["sat_status"] == "SAT"
-
     assert row["instance_type"] == "random_cnf"
 
     for strategy in HEURISTICS:
-
         assert f"{strategy}_runtime_seconds" in row
         assert f"{strategy}_decisions" in row
         assert f"{strategy}_conflicts" in row
@@ -238,12 +208,7 @@ def test_evaluate_cnf_instance():
         assert f"{strategy}_status" in row
 
 
-# --------------------------------------------------
-# DATASET GENERATION TESTS
-# --------------------------------------------------
-
 def test_dataset_generation_and_csv(tmp_path):
-
     output_file = tmp_path / "test_dataset.csv"
 
     dataset = generate_dataset(
@@ -267,7 +232,6 @@ def test_dataset_generation_and_csv(tmp_path):
         newline="",
         encoding="utf-8"
     ) as csv_file:
-
         rows = list(csv.DictReader(csv_file))
 
     assert len(rows) == 4
@@ -279,7 +243,6 @@ def test_dataset_generation_and_csv(tmp_path):
     assert "sat_status" in rows[0]
 
     for row in rows:
-
         assert row["best_heuristic"] in HEURISTICS
 
         assert row["instance_type"] in [
@@ -292,22 +255,18 @@ def test_dataset_generation_and_csv(tmp_path):
             "UNSAT"
         ]
 
-    # The generator alternates between random and planted instances.
     assert dataset[0]["instance_type"] == "random_cnf"
     assert dataset[1]["instance_type"] == "planted_sat"
 
 
 def test_dataset_generation_invalid_input(tmp_path):
-
     with pytest.raises(ValueError):
-
         generate_dataset(
             num_instances=0,
             output_path=tmp_path / "invalid.csv"
         )
 
     with pytest.raises(ValueError):
-
         generate_dataset(
             min_variables=15,
             max_variables=5,
@@ -315,7 +274,6 @@ def test_dataset_generation_invalid_input(tmp_path):
         )
 
     with pytest.raises(ValueError):
-
         generate_dataset(
             min_variables=4,
             max_variables=8,

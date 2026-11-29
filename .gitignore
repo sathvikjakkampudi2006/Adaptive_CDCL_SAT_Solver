@@ -1,7 +1,35 @@
+cat > .gitignore <<'EOF'
+# Python virtual environments
 .venv/
+venv/
+env/
+
+# Python cache
 __pycache__/
-*.pyc
-.ipynb_checkpoints/
+*.py[cod]
+*$py.class
+
+# Testing
 .pytest_cache/
-models/*.pkl
-experiments/results/*.csv
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+
+# Operating system
+.DS_Store
+
+# Model artifacts
+*.pkl
+*.joblib
+
+# Large external SAT benchmark files
+data/external_sat/**/*.cnf
+data/external_sat/**/*.cnf.xz
+data/external_sat/*.cnf
+data/external_sat/*.cnf.xz
+EOF
