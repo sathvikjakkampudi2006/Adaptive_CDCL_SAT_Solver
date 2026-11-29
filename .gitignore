@@ -27,9 +27,12 @@ htmlcov/
 *.pkl
 *.joblib
 
+data/gbd_benchmarks/
+
 # Large external SAT benchmark files
 data/external_sat/**/*.cnf
 data/external_sat/**/*.cnf.xz
 data/external_sat/*.cnf
 data/external_sat/*.cnf.xz
 EOF
+
