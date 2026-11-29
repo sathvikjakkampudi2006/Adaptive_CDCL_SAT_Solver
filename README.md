@@ -37,59 +37,72 @@ In SAT solving, no single branching heuristic dominates across every formula str
 ├── models/
 │   └── heuristic_selector.joblib  # Saved trained ML heuristic selector bundle
 └── artifacts/                     # Feature analysis and evaluation outputs (CSV summaries and plots)
+```
 
-Installation
+## Installation
 
-Install the dependencies from requirements.txt:
-Bash
+Install the dependencies from `requirements.txt`:
 
+```bash
 pip install -r requirements.txt
+```
 
-Usage
-Solve a DIMACS CNF Instance
+## Usage
 
-Run with ML-adaptive heuristic selection (extra_trees):
-Bash
+### Solve a DIMACS CNF Instance
 
+Run with ML-adaptive heuristic selection (`extra_trees`):
+
+```bash
 python main.py data/benchmarks/sample.cnf --adaptive
+```
 
 Run with a fixed heuristic and propagation strategy:
-Bash
 
+```bash
 python main.py data/benchmarks/sample.cnf --strategy dlis --propagation watched
+```
 
-Run the Full Pipeline (480 Instances)
-Bash
+### Run the Full Pipeline (480 Instances)
 
+```bash
 python -m ml.dataset_generation
 python -m features.feature_analysis
 python -m ml.train
 python -m ml.evaluate
+```
 
-Experimental Results (480-Instance Benchmark)
+## Experimental Results (480-Instance Benchmark)
 
-The dataset consists of 480 instances (382 SAT, 98 UNSAT; 60 per regime) across:variable_length_ksat, phase_transition_varied, underconstrained_varied, overconstrained_varied, planted_sat_varied, graph_coloring, variable_xor_sat, and skewed_polarity_varied.
-Classification Performance (96-Instance Holdout Split)
+The dataset consists of 480 instances (382 SAT, 98 UNSAT; 60 per regime) across the following structural regimes:
 
-    Selected Model: extra_trees (highest cross-validation Macro F1 at 0.3630 +/- 0.0484)
+- `variable_length_ksat`
+- `phase_transition_varied`
+- `underconstrained_varied`
+- `overconstrained_varied`
+- `planted_sat_varied`
+- `graph_coloring`
+- `variable_xor_sat`
+- `skewed_polarity_varied`
 
-    Holdout Accuracy: 0.4792
+### Classification Performance (96-Instance Holdout Split)
 
-    Holdout Macro F1: 0.4732
+- **Selected Model:** `extra_trees` (highest cross-validation Macro F1 at 0.3630 ± 0.0484)
+- **Holdout Accuracy:** 0.4792
+- **Holdout Macro F1:** 0.4732
+- **Holdout Weighted F1:** 0.4828
+- **Oracle Match Rate:** 0.4792
+- **Near-Optimal Rate:** 0.9479
 
-    Holdout Weighted F1: 0.4828
+### Solver Performance Across Policies (Mean per Holdout Instance)
 
-    Oracle Match Rate: 0.4792
+| Policy                      | Mean Runtime (s) | Mean Decisions | Mean Conflicts | Mean Propagations | Oracle Match Rate | Near-Optimal Rate |
+|-----------------------------|-----------------:|---------------:|---------------:|------------------:|------------------:|------------------:|
+| `fixed:first`               |         0.000479 |         10.552 |          1.854 |            28.271 |            0.1979 |            0.8021 |
+| `fixed:dlis`                |         0.001866 |          9.594 |          0.865 |            15.365 |            0.4479 |            0.9479 |
+| `fixed:jeroslow_wang`       |         0.002136 |         10.104 |          0.719 |            13.365 |            0.2292 |            0.9896 |
+| `fixed:vsids`               |         0.000490 |         10.563 |          1.969 |            29.146 |            0.1250 |            0.7917 |
+| `ml_adaptive` (extra_trees) |         0.001650 |          8.531 |          1.010 |            17.698 |            0.4792 |            0.9479 |
+| `oracle_best`               |         0.001416 |          7.688 |          0.594 |            14.656 |            1.0000 |            1.0000 |
 
-    Near-Optimal Rate: 0.9479
-
-Solver Performance Across Policies (Mean per Holdout Instance)
-Policy	Mean Runtime (s)	Mean Decisions	Mean Conflicts	Mean Propagations	Oracle Match Rate	Near-Optimal Rate
-fixed:first	0.000479	10.552	1.854	28.271	0.1979	0.8021
-fixed:dlis	0.001866	9.594	0.865	15.365	0.4479	0.9479
-fixed:jeroslow_wang	0.002136	10.104	0.719	13.365	0.2292	0.9896
-fixed:vsids	0.000490	10.563	1.969	29.146	0.1250	0.7917
-ml_adaptive (extra_trees)	0.001650	8.531	1.010	17.698	0.4792	0.9479
-oracle_best	0.001416	7.688	0.594	14.656	1.0000	1.0000
-
-ml_adaptive (extra_trees) achieves the lowest mean decisions (8.531) among all evaluated policies and the highest non-oracle match rate (0.4792), with a 0.9479 near-optimal rate and 0.231 mean conflicts on planted_sat_varied.
+`ml_adaptive` (`extra_trees`) achieves the lowest mean decisions (8.531) among all evaluated policies and the highest non-oracle match rate (0.4792), with a 0.9479 near-optimal rate and 0.231 mean conflicts on `planted_sat_varied`.
